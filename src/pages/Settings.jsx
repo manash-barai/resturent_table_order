@@ -3,21 +3,12 @@ import {
   Settings as SettingsIcon,
   Store,
   Printer,
-  Database,
-  Save,
-  RotateCcw,
-  Download,
-  Upload,
-  CheckCircle2,
-  Trash2
+  Save
 } from 'lucide-react';
-import { storageService } from '../services/storageService';
 
 export function Settings({
   settings,
   onUpdateSettings,
-  onResetSettings,
-  onResetAllDemoData,
   showToast
 }) {
   const [formState, setFormState] = useState({
@@ -43,18 +34,6 @@ export function Settings({
       defaultDiscountPercent: Number(formState.defaultDiscountPercent) || 0
     });
     showToast('Restaurant settings saved successfully!');
-  };
-
-  const handleExportBackup = () => {
-    const backup = storageService.exportBackup();
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `dakshin_pos_backup_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Backup exported successfully!');
   };
 
   return (
@@ -239,62 +218,9 @@ export function Settings({
         </div>
       </form>
 
-      {/* LocalStorage Data Controls Card */}
-      <div style={{ backgroundColor: '#FFF', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-color)', padding: '24px', marginTop: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-          <Database size={20} style={{ color: '#2563EB' }} />
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>LocalStorage Data Management</h3>
-        </div>
-        <p style={{ fontSize: '0.82rem', color: '#666', marginBottom: '16px' }}>
-          Export your restaurant's orders, menu, and settings to a JSON backup, or reset to initial demonstration state.
-        </p>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-          <button
-            type="button"
-            onClick={handleExportBackup}
-            style={{
-              padding: '9px 16px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-color)',
-              background: '#FFFFFF',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <Download size={15} />
-            <span>Export Backup JSON</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('Reset all demo orders and menu back to initial setup?')) {
-                onResetAllDemoData();
-                showToast('All data reset to initial demo state!', 'info');
-              }
-            }}
-            style={{
-              padding: '9px 16px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid #FECACA',
-              background: '#FFF',
-              color: '#EF4444',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <RotateCcw size={15} />
-            <span>Reset Demo Data</span>
-          </button>
-        </div>
-      </div>
+      <p style={{ color: '#777', fontSize: '0.78rem' }}>
+        These restaurant and receipt preferences are currently stored in this browser; they are not synced to the backend.
+      </p>
     </div>
   );
 }

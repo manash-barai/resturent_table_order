@@ -8,7 +8,9 @@ export function BillPreview({
   isOpen,
   onClose,
   onEdit,
-  onPrint
+  onPrint,
+  canEdit = true,
+  canPrint = true
 }) {
   if (!isOpen || !order) return null;
 
@@ -176,19 +178,21 @@ export function BillPreview({
             gap: '10px'
           }}
         >
-          <button
-            onClick={() => {
-              onClose();
-              onEdit(order);
-            }}
-            className="btn-primary-action"
-            style={{ padding: '8px 16px', fontSize: '0.85rem' }}
-          >
-            <Edit size={15} />
-            <span>Edit Order</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => {
+                onClose();
+                onEdit(order);
+              }}
+              className="btn-primary-action"
+              style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+            >
+              <Edit size={15} />
+              <span>Edit Order</span>
+            </button>
+          )}
 
-          <button
+          {canPrint && <button
             onClick={() => {
               onClose();
               onPrint(order);
@@ -198,7 +202,7 @@ export function BillPreview({
           >
             <Printer size={15} />
             <span>Print Bill</span>
-          </button>
+          </button>}
         </div>
       </div>
     </div>

@@ -19,7 +19,8 @@ export function ActiveOrders({
   onPrintOrder,
   onUpdateOrderStatus,
   onCancelOrder,
-  onGoToPOS
+  onGoToPOS,
+  isWaiter = false
 }) {
   const [statusFilter, setStatusFilter] = useState(ORDER_STATUSES.PENDING);
   const [searchQuery, setSearchQuery] = useState('');
@@ -108,11 +109,13 @@ export function ActiveOrders({
       >
         {/* Status Filter Tabs: Pending and Completed */}
         <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
-          {[
+          {(isWaiter
+            ? [{ id: ORDER_STATUSES.PENDING, label: 'Active Orders', count: counts.pending }]
+            : [
             { id: ORDER_STATUSES.PENDING, label: 'Pending Orders', count: counts.pending },
             { id: ORDER_STATUSES.COMPLETED, label: 'Completed Orders', count: counts.completed },
             { id: 'ALL', label: 'All Orders', count: counts.all }
-          ].map((tab) => (
+          ]).map((tab) => (
             <button
               key={tab.id}
               onClick={() => setStatusFilter(tab.id)}
@@ -235,6 +238,7 @@ export function ActiveOrders({
                 onPrint={onPrintOrder}
                 onStatusChange={onUpdateOrderStatus}
                 onCancelOrder={onCancelOrder}
+                isWaiter={isWaiter}
               />
             ))}
           </div>

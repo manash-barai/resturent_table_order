@@ -1,67 +1,20 @@
-import { useState, useEffect, useCallback } from 'react';
-import { menuService } from '../services/menuService';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchPublicMenu } from '../features/menu/menuSlice';
 
 export function useMenu() {
-  const [menuItems, setMenuItems] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadMenu = useCallback(() => {
-    try {
-      const items = menuService.getMenuItems();
-      const cats = menuService.getCategories();
-      setMenuItems(items);
-      setCategories(cats);
-    } catch (err) {
-      console.error('Failed to load menu', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const dispatch = useDispatch();
+  const { items: menuItems, categories, status, error } = useSelector((state) => state.menu);
 
   useEffect(() => {
-    loadMenu();
-  }, [loadMenu]);
-
-  const toggleAvailability = useCallback((id) => {
-    const updated = menuService.toggleAvailability(id);
-    loadMenu();
-    return updated;
-  }, [loadMenu]);
-
-  const updateItem = useCallback((id, updatedFields) => {
-    const updated = menuService.updateItem(id, updatedFields);
-    loadMenu();
-    return updated;
-  }, [loadMenu]);
-
-  const addItem = useCallback((newItem) => {
-    const created = menuService.addItem(newItem);
-    loadMenu();
-    return created;
-  }, [loadMenu]);
-
-  const deleteItem = useCallback((id) => {
-    const success = menuService.deleteItem(id);
-    loadMenu();
-    return success;
-  }, [loadMenu]);
-
-  const resetMenu = useCallback(() => {
-    const defaults = menuService.resetMenu();
-    setMenuItems(defaults);
-    return defaults;
-  }, []);
+    if (status === 'idle') dispatch(fetchPublicMenu());
+  }, [dispatch, status]);
 
   return {
     menuItems,
-    categories,
-    loading,
-    refreshMenu: loadMenu,
-    toggleAvailability,
-    updateItem,
-    addItem,
-    deleteItem,
-    resetMenu
+    categories: [{ id: 'all', name: 'All Items', description: 'Complete menu' }, ...categories],
+    loading: status === 'loading',
+    error,
+    refreshMenu: () => dispatch(fetchPublicMenu())
   };
 }

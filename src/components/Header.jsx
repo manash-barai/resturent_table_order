@@ -16,7 +16,9 @@ export function Header({
   activeTabTitle = 'POS & BILLING',
   onToggleSidebar,
   onOpenMobileCart,
-  cartItemCount = 0
+  cartItemCount = 0,
+  showNewOrder = true,
+  showSales = true
 }) {
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -77,13 +79,13 @@ export function Header({
         </div>
 
         {/* Today's Sales Chip (Hidden on small mobile) */}
-        <div className="header-stat-chip hide-mobile-sm">
+        {showSales && <div className="header-stat-chip hide-mobile-sm">
           <TrendingUp size={15} style={{ color: '#10B981' }} />
           <span>Sales:</span>
           <span className="header-stat-val" style={{ color: '#10B981' }}>
             {formatCurrency(todayRevenue)}
           </span>
-        </div>
+        </div>}
 
         {/* Live Clock (Hidden on tablet/mobile) */}
         <div className="header-stat-chip hide-tablet" style={{ fontFamily: 'var(--font-mono)' }}>
@@ -107,15 +109,17 @@ export function Header({
         )}
 
         {/* New Order Quick Button */}
-        <button
-          onClick={onNewOrderClick}
-          className="btn-accent-action"
-          style={{ padding: '7px 12px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
-          title="Create New Order"
-        >
-          <PlusCircle size={15} />
-          <span className="hide-mobile-sm">New Order</span>
-        </button>
+        {showNewOrder && (
+          <button
+            onClick={onNewOrderClick}
+            className="btn-accent-action"
+            style={{ padding: '7px 12px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+            title="Create New Order"
+          >
+            <PlusCircle size={15} />
+            <span className="hide-mobile-sm">New Order</span>
+          </button>
+        )}
 
         {/* Fullscreen Button (Desktop only) */}
         <button

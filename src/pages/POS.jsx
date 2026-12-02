@@ -16,7 +16,10 @@ export function POS({
   onOpenPrintModal,
   showToast,
   isMobileCartOpen = false,
-  setIsMobileCartOpen
+  setIsMobileCartOpen,
+  menuLoading = false,
+  menuError = null,
+  isWaiter = false
 }) {
   // Filters & Search
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -136,7 +139,7 @@ export function POS({
     return true;
   };
 
-  const handleSaveOrder = (shouldPrintAfter = false) => {
+  const handleSaveOrder = async (shouldPrintAfter = false) => {
     if (!validateOrder()) return;
 
     const orderPayload = {
@@ -153,7 +156,14 @@ export function POS({
       notes: orderNotes
     };
 
-    const savedOrder = onSaveOrderSuccess(orderPayload, Boolean(editingOrder), editingOrder?.id);
+    let savedOrder;
+    try {
+      savedOrder = await onSaveOrderSuccess(orderPayload, Boolean(editingOrder), editingOrder?.id);
+    } catch (error) {
+      showToast(error.message || 'Could not save order', 'error');
+      return;
+    }
+    if (!savedOrder) return;
 
     // If Save & Print clicked
     if (shouldPrintAfter && savedOrder) {
@@ -219,7 +229,14 @@ export function POS({
 
         {/* Food Items Grid */}
         <div className="food-grid">
-          {filteredItems.length === 0 ? (
+          {menuError ? (
+            <div className="menu-loading-state" role="alert">
+              <strong>Menu could not be loaded.</strong>
+              <p>{menuError}</p>
+            </div>
+          ) : menuLoading ? (
+            <div className="menu-loading-state">Loading menu…</div>
+          ) : filteredItems.length === 0 ? (
             <div
               style={{
                 gridColumn: '1 / -1',
@@ -287,6 +304,7 @@ export function POS({
           editingOrderId={editingOrder?.id}
           onCancelEdit={onCancelEdit}
           onCloseMobileCart={setIsMobileCartOpen ? () => setIsMobileCartOpen(false) : null}
+          isWaiter={isWaiter}
         />
       </div>
 

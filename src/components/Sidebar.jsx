@@ -8,15 +8,22 @@ import {
   BarChart3,
   Settings,
   Sparkles,
-  X
+  X,
+  ShieldCheck,
+  LogOut
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export function Sidebar({
   currentTab,
   setCurrentTab,
   activeOrdersCount = 0,
   isOpen = false,
-  onClose
+  onClose,
+  isAdmin = false,
+  isWaiter = false,
+  admin,
+  onLogout
 }) {
   const navItems = [
     {
@@ -63,6 +70,10 @@ export function Sidebar({
     }
   ];
 
+  const visibleNavItems = isWaiter
+    ? navItems.filter((item) => ['pos', 'active_orders'].includes(item.id))
+    : navItems;
+
   const handleSelectNav = (tabId) => {
     setCurrentTab(tabId);
     if (onClose) {
@@ -105,7 +116,7 @@ export function Sidebar({
 
         {/* Navigation List */}
         <nav className="sidebar-nav">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
 
@@ -130,12 +141,23 @@ export function Sidebar({
         {/* Cashier / Staff Footer */}
         <div className="sidebar-footer">
           <div className="sidebar-user-card">
-            <div className="user-avatar">DS</div>
+            <div className="user-avatar">{isWaiter ? admin?.name?.slice(0, 1)?.toUpperCase() || 'W' : 'DS'}</div>
             <div className="user-details" style={{ flex: 1 }}>
-              <h4>Cashier Terminal #1</h4>
-              <p>Dakshin Express Branch</p>
+              <h4>{isWaiter ? admin?.name : 'Cashier Terminal #1'}</h4>
+              <p>{isWaiter ? 'Waiter' : 'Dakshin Express Branch'}</p>
             </div>
           </div>
+          {isWaiter ? (
+            <button type="button" className="sidebar-admin-link" onClick={onLogout}>
+              <LogOut size={15} />
+              <span>Logout</span>
+            </button>
+          ) : (
+            <Link className="sidebar-admin-link" to={isAdmin ? '/admin' : '/login'} onClick={onClose}>
+              <ShieldCheck size={15} />
+              <span>{isAdmin ? 'Admin dashboard' : 'Admin login'}</span>
+            </Link>
+          )}
         </div>
       </aside>
     </>

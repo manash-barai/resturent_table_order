@@ -1,4 +1,6 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -11,7 +13,6 @@ import { Dashboard } from './pages/Dashboard';
 import { POS } from './pages/POS';
 import { ActiveOrders } from './pages/ActiveOrders';
 import { BillingHistory } from './pages/BillingHistory';
-import { MenuManagement } from './pages/MenuManagement';
 import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 
@@ -20,9 +21,19 @@ import { useOrders } from './hooks/useOrders';
 import { useMenu } from './hooks/useMenu';
 import { useSettings } from './hooks/useSettings';
 import { ORDER_STATUSES } from './utils/invoiceUtils';
+import { logoutAdmin } from './features/auth/authSlice';
+import { clearOrders } from './features/orders/ordersSlice';
 
 export function App() {
-  const [currentTab, setCurrentTab] = useState('pos');
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { status: authStatus, admin } = useSelector((state) => state.auth);
+  const isAuthenticated = authStatus === 'authenticated';
+  const isAdmin = isAuthenticated && admin?.role === 'admin';
+  const isWaiter = isAuthenticated && admin?.role === 'waiter';
+  const [currentTab, setCurrentTab] = useState(() => (
+    admin?.role === 'waiter' ? 'active_orders' : 'pos'
+  ));
 
   // Hooks
   const {
@@ -30,24 +41,15 @@ export function App() {
     createOrder,
     updateOrder,
     updateOrderStatus,
-    deleteOrder,
-    resetOrders
+    refreshOrders,
+    error: orderError
   } = useOrders();
 
-  const {
-    menuItems,
-    categories,
-    toggleAvailability,
-    updateItem,
-    addItem,
-    deleteItem,
-    resetMenu
-  } = useMenu();
+  const { menuItems, categories, loading: menuLoading, error: menuError } = useMenu();
 
   const {
     settings,
-    updateSettings,
-    resetSettings
+    updateSettings
   } = useSettings();
 
   // Active Order Editing State
@@ -76,6 +78,19 @@ export function App() {
     }, 3500);
   }, []);
 
+  useEffect(() => {
+    if (menuError) showToast(menuError, 'error');
+  }, [menuError, showToast]);
+
+  useEffect(() => {
+    if (orderError && isAuthenticated) showToast(orderError, 'error');
+  }, [orderError, isAuthenticated, showToast]);
+
+  useEffect(() => {
+    if (isWaiter && !['pos', 'active_orders'].includes(currentTab)) setCurrentTab('active_orders');
+    else if (!isAuthenticated && currentTab !== 'pos') setCurrentTab('pos');
+  }, [currentTab, isAuthenticated, isWaiter]);
+
   const handleDismissToast = (id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
@@ -94,22 +109,20 @@ export function App() {
   };
 
   // Save Order Handler (Supports both Create and Update In-Place)
-  const handleSaveOrderSuccess = (orderPayload, isEditMode, existingOrderId) => {
-    let savedOrder;
-
-    if (isEditMode && existingOrderId) {
-      // Update existing order in-place without duplicate
-      savedOrder = updateOrder(existingOrderId, orderPayload);
-      showToast(`Order #${existingOrderId} updated successfully!`);
+  const handleSaveOrderSuccess = async (orderPayload, isEditMode) => {
+    try {
+      const savedOrder = isEditMode && editingOrder
+        ? await updateOrder(editingOrder.mongoId || editingOrder.id, orderPayload)
+        : await createOrder(orderPayload);
+      showToast(`Order #${savedOrder.id} ${isEditMode ? 'updated' : 'created'} successfully!`);
+      if (!isEditMode) triggerConfetti();
       setEditingOrder(null);
-    } else {
-      // Create new independent order
-      savedOrder = createOrder(orderPayload);
-      showToast(`Order #${savedOrder.id} created successfully!`);
-      triggerConfetti();
+      if (isWaiter && !isEditMode) setCurrentTab('active_orders');
+      return savedOrder;
+    } catch (error) {
+      showToast(error, 'error');
+      return null;
     }
-
-    return savedOrder;
   };
 
   // Edit Order Trigger (Loads existing order into POS)
@@ -147,28 +160,30 @@ export function App() {
   };
 
   // Status Change Handler
-  const handleStatusChange = (orderId, newStatus) => {
-    updateOrderStatus(orderId, newStatus);
-    showToast(`Order #${orderId} marked as "${newStatus}"!`);
-    if (newStatus === ORDER_STATUSES.COMPLETED) {
-      triggerConfetti();
+  const handleStatusChange = async (orderId, newStatus) => {
+    const order = orders.find((item) => item.id === orderId || item.orderNumber === orderId);
+    try {
+      await updateOrderStatus(order?.mongoId || orderId, newStatus);
+      if (isWaiter) await refreshOrders();
+      showToast(`Order #${orderId} marked as "${newStatus}"!`);
+      if (newStatus === ORDER_STATUSES.COMPLETED) triggerConfetti();
+    } catch (error) {
+      showToast(error, 'error');
     }
   };
 
   // Cancel Order Handler
   const handleCancelOrder = (orderId) => {
     if (window.confirm(`Are you sure you want to cancel Order #${orderId}?`)) {
-      updateOrderStatus(orderId, ORDER_STATUSES.CANCELLED);
-      showToast(`Order #${orderId} has been cancelled`, 'error');
+      handleStatusChange(orderId, ORDER_STATUSES.CANCELLED);
     }
   };
 
-  // Reset all demo data
-  const handleResetAllDemoData = () => {
-    resetOrders();
-    resetMenu();
-    resetSettings();
-    setEditingOrder(null);
+  const handleLogout = async () => {
+    await dispatch(logoutAdmin());
+    dispatch(clearOrders());
+    setCurrentTab('pos');
+    navigate('/login', { replace: true });
   };
 
   // Count pending orders for sidebar badge
@@ -195,9 +210,21 @@ export function App() {
       <Sidebar
         currentTab={currentTab}
         setCurrentTab={(tab) => {
-          setCurrentTab(tab);
+          if (isWaiter) {
+            if (['pos', 'active_orders'].includes(tab)) setCurrentTab(tab);
+          } else if (tab === 'menu_mgmt') {
+            navigate(isAdmin ? '/admin/products' : '/login');
+          } else if (tab !== 'pos' && !isAdmin) {
+            navigate('/login');
+          } else {
+            setCurrentTab(tab);
+          }
           setIsMobileSidebarOpen(false);
         }}
+        isAdmin={isAdmin}
+        isWaiter={isWaiter}
+        admin={admin}
+        onLogout={handleLogout}
         activeOrdersCount={activeOrdersCount}
         isOpen={isMobileSidebarOpen}
         onClose={() => setIsMobileSidebarOpen(false)}
@@ -216,11 +243,13 @@ export function App() {
           activeTabTitle={tabTitles[currentTab] || 'POS'}
           onToggleSidebar={() => setIsMobileSidebarOpen(prev => !prev)}
           onOpenMobileCart={currentTab === 'pos' ? () => setIsMobileCartOpen(true) : null}
+          showNewOrder={isAuthenticated}
+          showSales={isAdmin}
         />
 
         {/* Dynamic Page Views */}
         <main className={`page-container${currentTab === 'pos' ? ' pos-page' : ''}`}>
-          {currentTab === 'dashboard' && (
+          {isAdmin && currentTab === 'dashboard' && (
             <Dashboard
               orders={orders}
               menuItems={menuItems}
@@ -234,7 +263,7 @@ export function App() {
             />
           )}
 
-          {currentTab === 'pos' && (
+          {(isAdmin || isWaiter) && currentTab === 'pos' && (
             <POS
               menuItems={menuItems}
               categories={categories}
@@ -246,6 +275,9 @@ export function App() {
               showToast={showToast}
               isMobileCartOpen={isMobileCartOpen}
               setIsMobileCartOpen={setIsMobileCartOpen}
+              menuLoading={menuLoading}
+              menuError={menuError}
+              isWaiter={isWaiter}
             />
           )}
 
@@ -257,6 +289,7 @@ export function App() {
               onPrintOrder={handleOpenPrintModal}
               onUpdateOrderStatus={handleStatusChange}
               onCancelOrder={handleCancelOrder}
+              isWaiter={isWaiter}
               onGoToPOS={() => {
                 setEditingOrder(null);
                 setCurrentTab('pos');
@@ -264,7 +297,7 @@ export function App() {
             />
           )}
 
-          {currentTab === 'billing_history' && (
+          {isAdmin && currentTab === 'billing_history' && (
             <BillingHistory
               orders={orders}
               onViewOrder={handleOpenPreviewModal}
@@ -273,29 +306,14 @@ export function App() {
             />
           )}
 
-          {currentTab === 'menu_mgmt' && (
-            <MenuManagement
-              menuItems={menuItems}
-              categories={categories}
-              onToggleAvailability={toggleAvailability}
-              onUpdateItem={updateItem}
-              onAddItem={addItem}
-              onDeleteItem={deleteItem}
-              onResetMenu={resetMenu}
-              showToast={showToast}
-            />
-          )}
-
-          {currentTab === 'reports' && (
+          {isAdmin && currentTab === 'reports' && (
             <Reports orders={orders} />
           )}
 
-          {currentTab === 'settings' && (
+          {isAdmin && currentTab === 'settings' && (
             <Settings
               settings={settings}
               onUpdateSettings={updateSettings}
-              onResetSettings={resetSettings}
-              onResetAllDemoData={handleResetAllDemoData}
               showToast={showToast}
             />
           )}
@@ -309,6 +327,8 @@ export function App() {
         onClose={handleClosePreviewModal}
         onEdit={handleStartEditOrder}
         onPrint={handleOpenPrintModal}
+        canEdit={!isWaiter}
+        canPrint={!isWaiter}
       />
 
       {/* Print Invoice Modal & Browser Print Component */}

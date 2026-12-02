@@ -48,7 +48,8 @@ export function Cart({
   onSaveAndPrint,
   editingOrderId = null,
   onCancelEdit,
-  onCloseMobileCart
+  onCloseMobileCart,
+  isWaiter = false
 }) {
   const [showItemNotes, setShowItemNotes] = useState({});
 
@@ -266,7 +267,7 @@ export function Cart({
           </div>
 
           {/* Discount Settings */}
-          <div className="billing-line">
+          {!isWaiter ? <div className="billing-line">
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Percent size={14} /> Discount:
             </span>
@@ -294,10 +295,15 @@ export function Cart({
                 </span>
               )}
             </div>
-          </div>
+          </div> : <div className="billing-line">
+            <span>Discount ({discountPercent}%):</span>
+            <span style={{ fontWeight: 600 }}>
+              {summary.discountAmount > 0 ? `-${formatCurrency(summary.discountAmount)}` : formatCurrency(0)}
+            </span>
+          </div>}
 
           {/* GST Tax Toggle & Breakdown */}
-          <div className="billing-line">
+          {!isWaiter ? <div className="billing-line">
             <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
               <input
                 type="checkbox"
@@ -310,7 +316,12 @@ export function Cart({
             <span style={{ fontWeight: 600 }}>
               {isTaxEnabled ? formatCurrency(summary.taxAmount) : '₹0'}
             </span>
-          </div>
+          </div> : <div className="billing-line">
+            <span>GST ({isTaxEnabled ? `${taxRatePercent}%` : 'Off'}):</span>
+            <span style={{ fontWeight: 600 }}>
+              {isTaxEnabled ? formatCurrency(summary.taxAmount) : '₹0'}
+            </span>
+          </div>}
 
           {isTaxEnabled && summary.taxAmount > 0 && (
             <div className="billing-line tax-breakdown">
@@ -335,7 +346,7 @@ export function Cart({
           </div>
 
           {/* Payment Method Selector */}
-          <div className="payment-method-selector">
+          {!isWaiter && <div className="payment-method-selector">
             {[
               { id: PAYMENT_METHODS.CASH, label: 'Cash', icon: Banknote },
               { id: PAYMENT_METHODS.UPI, label: 'UPI / QR', icon: Smartphone },
@@ -354,7 +365,7 @@ export function Cart({
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           {/* Action Buttons: Save & Save/Print */}
           <div className="cart-actions-group">
@@ -367,14 +378,14 @@ export function Cart({
               <span>{editingOrderId ? 'Update Order' : 'Save Order'}</span>
             </button>
 
-            <button
+            {!isWaiter && <button
               type="button"
               className="btn-accent-action"
               onClick={onSaveAndPrint}
             >
               <Printer size={16} />
               <span>{editingOrderId ? 'Update & Print' : 'Save & Print'}</span>
-            </button>
+            </button>}
           </div>
         </div>
       )}

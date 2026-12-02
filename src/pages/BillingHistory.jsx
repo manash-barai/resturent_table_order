@@ -290,6 +290,7 @@ export function BillingHistory({
                 <th style={{ textAlign: 'right' }}>Grand Total</th>
                 <th>Payment</th>
                 <th>Order Status</th>
+                <th>Completed By</th>
                 <th style={{ textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
@@ -393,6 +394,7 @@ export function BillingHistory({
                         {order.status}
                       </span>
                     </td>
+                    <td>{order.completedByName || '—'}</td>
 
                     <td style={{ textAlign: 'center' }}>
                       <div style={{ display: 'flex', justifyContent: 'center', gap: '6px' }}>

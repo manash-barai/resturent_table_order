@@ -1,78 +1,63 @@
-import { useState, useEffect, useCallback } from 'react';
-import { orderService } from '../services/orderService';
+import { useCallback, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  createOrder as createOrderRequest,
+  fetchOrders,
+  updateOrder as updateOrderRequest,
+  updateOrderPayment,
+  updateOrderStatus as updateOrderStatusRequest
+} from '../features/orders/ordersSlice';
+
+function toApiPayload(order) {
+  return {
+    customerName: order.customerName,
+    customerMobile: order.customerPhone || order.customerMobile || '',
+    orderType: order.orderType,
+    tableNumber: order.tableNumber,
+    items: (order.items || []).map((item) => ({
+      productId: item.id || item.productId,
+      quantity: item.quantity
+    })),
+    discountPercent: Number(order.discountPercent) || 0,
+    taxEnabled: Boolean(order.isTaxEnabled ?? order.taxEnabled),
+    taxRate: Number(order.taxRatePercent ?? order.taxRate) || 0,
+    paymentMethod: order.paymentMethod,
+    notes: order.notes || ''
+  };
+}
 
 export function useOrders() {
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadOrders = useCallback(() => {
-    try {
-      const data = orderService.getOrders();
-      setOrders(data);
-    } catch (err) {
-      console.error('Failed to load orders', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const dispatch = useDispatch();
+  const { items: orders, status, error } = useSelector((state) => state.orders);
+  const token = useSelector((state) => state.auth.token);
 
   useEffect(() => {
-    loadOrders();
-    // Listen for storage events (if multiple tabs/windows open)
-    const handleStorageChange = (e) => {
-      if (e.key === 'south_pos_orders_v1') {
-        loadOrders();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [loadOrders]);
+    if (token && status === 'idle') dispatch(fetchOrders());
+  }, [dispatch, status, token]);
 
-  const createOrder = useCallback((orderData) => {
-    const newOrder = orderService.createOrder(orderData);
-    loadOrders();
-    return newOrder;
-  }, [loadOrders]);
-
-  const updateOrder = useCallback((orderId, updatedData) => {
-    const updated = orderService.updateOrder(orderId, updatedData);
-    loadOrders();
-    return updated;
-  }, [loadOrders]);
-
-  const updateOrderStatus = useCallback((orderId, newStatus) => {
-    const updated = orderService.updateOrderStatus(orderId, newStatus);
-    loadOrders();
-    return updated;
-  }, [loadOrders]);
-
-  const updatePayment = useCallback((orderId, paymentMethod, paymentStatus) => {
-    const updated = orderService.updatePayment(orderId, paymentMethod, paymentStatus);
-    loadOrders();
-    return updated;
-  }, [loadOrders]);
-
-  const deleteOrder = useCallback((orderId) => {
-    const success = orderService.deleteOrder(orderId);
-    loadOrders();
-    return success;
-  }, [loadOrders]);
-
-  const resetOrders = useCallback(() => {
-    const demo = orderService.resetToDemo();
-    setOrders(demo);
-    return demo;
-  }, []);
+  const createOrder = useCallback((orderData) => dispatch(createOrderRequest(orderData)).unwrap(), [dispatch]);
+  const updateOrder = useCallback((orderId, updatedData) => dispatch(updateOrderRequest({
+    id: updatedData.mongoId || orderId,
+    payload: toApiPayload(updatedData)
+  })).unwrap(), [dispatch]);
+  const updateOrderStatus = useCallback((orderId, newStatus) => dispatch(updateOrderStatusRequest({
+    id: orderId,
+    status: newStatus
+  })).unwrap(), [dispatch]);
+  const updatePayment = useCallback((orderId, paymentMethod, paymentStatus) => dispatch(updateOrderPayment({
+    id: orderId,
+    paymentMethod,
+    paymentStatus
+  })).unwrap(), [dispatch]);
 
   return {
     orders,
-    loading,
-    refreshOrders: loadOrders,
+    loading: status === 'loading',
+    error,
+    refreshOrders: (params) => dispatch(fetchOrders(params)),
     createOrder,
     updateOrder,
     updateOrderStatus,
-    updatePayment,
-    deleteOrder,
-    resetOrders
+    updatePayment
   };
 }

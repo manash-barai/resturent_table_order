@@ -21,7 +21,8 @@ export function OrderCard({
   onEdit,
   onPrint,
   onStatusChange,
-  onCancelOrder
+  onCancelOrder,
+  isWaiter = false
 }) {
   const getStatusClass = (status) => {
     switch (status) {
@@ -156,7 +157,7 @@ export function OrderCard({
             </div>
           </div>
 
-          <div style={{ textAlign: 'right', fontSize: '0.75rem' }}>
+          {!isWaiter && <div style={{ textAlign: 'right', fontSize: '0.75rem' }}>
             <span
               style={{
                 backgroundColor: order.paymentStatus === 'Paid' ? '#DCFCE7' : '#FEF3C7',
@@ -168,11 +169,11 @@ export function OrderCard({
             >
               {order.paymentMethod} • {order.paymentStatus}
             </span>
-          </div>
+          </div>}
         </div>
 
         {/* Action Buttons Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: nextStatus ? '1fr 1fr' : '1fr', gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: nextStatus && !isWaiter ? '1fr 1fr' : '1fr', gap: '8px' }}>
           {/* Status Advance Button */}
           {nextStatus ? (
             <button
@@ -222,6 +223,7 @@ export function OrderCard({
               <Eye size={15} />
             </button>
 
+            {!isWaiter && (
             <button
               type="button"
               onClick={() => onEdit(order)}
@@ -236,8 +238,9 @@ export function OrderCard({
             >
               <Edit size={15} />
             </button>
+            )}
 
-            <button
+            {!isWaiter && <button
               type="button"
               onClick={() => onPrint(order)}
               style={{
@@ -250,9 +253,9 @@ export function OrderCard({
               title="Print Receipt"
             >
               <Printer size={15} />
-            </button>
+            </button>}
 
-            {order.status !== ORDER_STATUSES.CANCELLED && order.status !== ORDER_STATUSES.COMPLETED && (
+            {!isWaiter && order.status !== ORDER_STATUSES.CANCELLED && order.status !== ORDER_STATUSES.COMPLETED && (
               <button
                 type="button"
                 onClick={() => onCancelOrder(order.id)}
